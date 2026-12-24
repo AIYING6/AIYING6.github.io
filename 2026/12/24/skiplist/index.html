@@ -33,7 +33,7 @@
 <meta property="og:image" content="https://aiying6.github.io/img/skiplist-mvcc.svg">
 <meta property="og:image" content="https://aiying6.github.io/img/skiplist-comparison.svg">
 <meta property="article:published_time" content="2026-12-24T10:30:00.000Z">
-<meta property="article:modified_time" content="2026-12-24T10:49:13.085Z">
+<meta property="article:modified_time" content="2026-12-24T11:08:04.989Z">
 <meta property="article:author" content="AIYING">
 <meta property="article:tag" content="数据结构">
 <meta property="article:tag" content="存储系统">
@@ -75,6 +75,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/toc-fix.css">
 
 
 
@@ -335,7 +339,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          8k 字
+          7.9k 字
         
       </span>
     
@@ -391,7 +395,7 @@
               <div class="markdown-body">
                 
                 <p>跳表在 LSM-Tree 里是 MemTable 的标准实现，LevelDB、RocksDB、Redis 的 zset 都是这么用的。原理层面”抛硬币、O(log n)”几句话就能说完，但把每一个”为什么”追问下去，有不少细节值得展开：随机层高为什么能保证期望复杂度、工程实现为什么普遍用 p&#x3D;1&#x2F;4 而不是教科书的 1&#x2F;2、Arena 怎么管内存、排序键为什么要带 sequence。这篇从 Pugh 1989 年的论文讲到 MemTable 的具体实现，最后和 LevelDB、Redis 做个对照。</p>
-<h2 id="一、为什么是跳表"><a href="#一、为什么是跳表" class="headerlink" title="一、为什么是跳表"></a>一、为什么是跳表</h2><p>MemTable 的需求很明确：一个内存里的有序结构，写入快、点查快、能按 key 顺序遍历把数据刷成 SSTable。</p>
+<h2 id="为什么是跳表"><a href="#为什么是跳表" class="headerlink" title="为什么是跳表"></a>为什么是跳表</h2><p>MemTable 的需求很明确：一个内存里的有序结构，写入快、点查快、能按 key 顺序遍历把数据刷成 SSTable。</p>
 <p>把候选方案摆在一起：</p>
 <table>
 <thead>
@@ -440,7 +444,7 @@
 <p>平衡树的麻烦在<strong>旋转</strong>：插一个节点可能触发连锁调整，涉及多个节点的指针改动。实现复杂是一方面，更要命的是并发——你得锁住一整条旋转路径，粒度降不下来。</p>
 <p>1989 年 Pugh 在 <em>Skip Lists: A Probabilistic Alternative to Balanced Trees</em> 里的思路是反过来的：<strong>不去维护精确平衡，用随机性去”大概”平衡，期望复杂度一样是 O(log n)。</strong> 代价是没有最坏情况保证，收益是代码量少一个数量级。</p>
 <p>MemTable 这个场景对最坏情况并不敏感——它本来就是内存里的临时结构，刷完就丢。所以这个取舍很划算。</p>
-<h2 id="二、原理"><a href="#二、原理" class="headerlink" title="二、原理"></a>二、原理</h2><h3 id="2-1-分层链表"><a href="#2-1-分层链表" class="headerlink" title="2.1 分层链表"></a>2.1 分层链表</h3><p>普通单链表查找是 O(n)，只能一个一个走。给链表加一层”快车道”——每隔一个节点抽出来组成一条更稀疏的链——快车道上走两步相当于底层走四步。再往上抽一层，速度再翻倍。从最高层往下，<strong>先大步跳，再小步走</strong>。</p>
+<h2 id="原理"><a href="#原理" class="headerlink" title="原理"></a>原理</h2><h3 id="2-1-分层链表"><a href="#2-1-分层链表" class="headerlink" title="2.1 分层链表"></a>2.1 分层链表</h3><p>普通单链表查找是 O(n)，只能一个一个走。给链表加一层”快车道”——每隔一个节点抽出来组成一条更稀疏的链——快车道上走两步相当于底层走四步。再往上抽一层，速度再翻倍。从最高层往下，<strong>先大步跳，再小步走</strong>。</p>
 <p><img src="/img/skiplist-structure.svg" srcset="/img/loading.gif" lazyload alt="跳表结构与查找路径"></p>
 <p>每个节点不属于”某一层”，而是<strong>从第 0 层一直贯穿到它自己的高度</strong>。上图里节点 1 和 25 高度 4，节点 9 高度 3，节点 5、20、32 只有第 0 层。所有节点至少有第 0 层——这一层就是完整的有序链表，flush 的时候顺着它扫一遍就是 SSTable。</p>
 <h3 id="2-2-查找"><a href="#2-2-查找" class="headerlink" title="2.2 查找"></a>2.2 查找</h3><p>查 <code>20</code>，从 <code>head</code> 最高层出发：</p>
@@ -487,7 +491,7 @@
 </tr>
 </tbody></table>
 <p>“期望”是对随机抛硬币的结果取平均。理论上可能某条链很长，但概率随链长指数级衰减，再加上 <code>kMaxHeight</code> 封顶，实际不用担心。</p>
-<h2 id="三、和红黑树比，工程上到底差在哪"><a href="#三、和红黑树比，工程上到底差在哪" class="headerlink" title="三、和红黑树比，工程上到底差在哪"></a>三、和红黑树比，工程上到底差在哪</h2><p>两者理论复杂度一样，跳表真正的好处是：</p>
+<h2 id="和红黑树比"><a href="#和红黑树比" class="headerlink" title="和红黑树比"></a>和红黑树比</h2><p>两者理论复杂度一样，跳表真正的好处是：</p>
 <ol>
 <li><strong>实现简单</strong>。核心代码 100 来行，没有旋转、变色、平衡因子。Redis 的 <code>t_zset.c</code> 和 LevelDB 的 <code>db/skiplist.cc</code> 都只有几百行。简单意味着 bug 少、容易审查、改造起来也快——给跳表加 MVCC 只需要动一个比较函数，换红黑树做不到这么轻。</li>
 <li><strong>范围扫描天然友好</strong>。第 0 层就是完整有序链表，找到起点顺着走就行。MemTable flush 就是一次全表扫描，这点很关键。</li>
@@ -495,7 +499,7 @@
 <li><strong>缓存不友好是它的短板</strong>。不过 MemTable 用 Arena 一次性分配大块内存，节点地址相对连续，缓解了不少。</li>
 </ol>
 <p>antirez 当年解释 Redis 为什么用跳表，大意也是：实现和调试都比红黑树简单太多，性能相当，而且 zset 的 <code>ZRANGE</code> 需要范围查询，跳表第 0 层天然就是有序链表。</p>
-<h2 id="四、LSM-MemTable-里的跳表"><a href="#四、LSM-MemTable-里的跳表" class="headerlink" title="四、LSM MemTable 里的跳表"></a>四、LSM MemTable 里的跳表</h2><h3 id="4-1-在系统里的位置"><a href="#4-1-在系统里的位置" class="headerlink" title="4.1 在系统里的位置"></a>4.1 在系统里的位置</h3><p><img src="/img/skiplist-lsm-position.svg" srcset="/img/loading.gif" lazyload alt="跳表在 LSM-Tree 中的位置"></p>
+<h2 id="MemTable-里的跳表"><a href="#MemTable-里的跳表" class="headerlink" title="MemTable 里的跳表"></a>MemTable 里的跳表</h2><h3 id="4-1-在系统里的位置"><a href="#4-1-在系统里的位置" class="headerlink" title="4.1 在系统里的位置"></a>4.1 在系统里的位置</h3><p><img src="/img/skiplist-lsm-position.svg" srcset="/img/loading.gif" lazyload alt="跳表在 LSM-Tree 中的位置"></p>
 <p>跳表是<strong>内存里最新的那份数据</strong>，所有写先到这里，所有读先查这里。它要满足三件事：按 key 有序、能按序落盘、读写并发安全。LevelDB 用单写多读加无锁读；如果 DB 层已经有写锁，跳表本身就可以不做任何原子操作，实现会简单很多——这一点后面还会说到。</p>
 <h3 id="4-2-节点与内存"><a href="#4-2-节点与内存" class="headerlink" title="4.2 节点与内存"></a>4.2 节点与内存</h3><p>一个典型的 MemTable 节点：</p>
 <figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-keyword">struct</span> <span class="hljs-title class_">Node</span> &#123;<br>    std::string key;<br>    MemEntry entry;      <span class="hljs-comment">// &#123; sequence, tombstone, value &#125;</span><br>    Node** next;         <span class="hljs-comment">// 高度为 h 的指针数组</span><br>    <span class="hljs-type">int</span> height;<br>&#125;;<br></code></pre></td></tr></table></figure>
@@ -528,18 +532,18 @@
 
 <p><code>FindGreaterOrEqual</code> 做 O(log n) 定位，然后沿 <code>next[0]</code> 线性扫，每个 key 只取快照可见的最新版本。</p>
 <p><code>emplace_back(current_key, *visible)</code> 会<strong>拷贝 key 和 value</strong>。LSM 的 iterator 惯例是返回 <code>string_view</code> 零拷贝。数据本来就在内存，小 value 的场景开销不大，但 value 到了 KB 级别，扫描吞吐会被内存带宽卡住。</p>
-<h2 id="五、LevelDB-和-Redis-的对照"><a href="#五、LevelDB-和-Redis-的对照" class="headerlink" title="五、LevelDB 和 Redis 的对照"></a>五、LevelDB 和 Redis 的对照</h2><p><img src="/img/skiplist-comparison.svg" srcset="/img/loading.gif" lazyload alt="LevelDB / Redis 跳表设计对比"></p>
+<h2 id="LevelDB-和-Redis"><a href="#LevelDB-和-Redis" class="headerlink" title="LevelDB 和 Redis"></a>LevelDB 和 Redis</h2><p><img src="/img/skiplist-comparison.svg" srcset="/img/loading.gif" lazyload alt="LevelDB / Redis 跳表设计对比"></p>
 <p><strong>并发模型</strong>。LevelDB 的 MemTable 单写多读，读是无锁的——写线程用 <code>std::atomic</code> 的 release 语义发布新节点，读线程用 acquire 语义读 <code>next</code>。代价是写入时要先底层后上层、<code>max_height</code> 用 CAS。Redis 是单线程的，没有并发问题，但 <code>zset</code> 的跳表节点用的是普通 <code>malloc</code>，没有 Arena。</p>
 <p><strong>节点内存</strong>。LevelDB 用柔性数组 <code>Node* next[1]</code>，一次分配，缓存局部性好，但要手算对齐偏移；Redis 也是柔性数组 <code>level[]</code>，但多了 <code>span</code> 字段用来做 rank 查询（<code>ZRANK</code>）。用 <code>Node**</code> 二次分配的方案简单一点，性能上差得不多。</p>
 <p><strong>排序键</strong>。LevelDB 是 <code>(user_key, seq)</code> 编码进字符串，Redis 是 <code>score → member</code>。两者本质都是复合键，比较函数先比第一部分、相同再比第二部分——这个模式和前面 4.3 节讲的 <code>ComesBefore</code> 是一回事。</p>
-<h2 id="六、几个容易出错的地方"><a href="#六、几个容易出错的地方" class="headerlink" title="六、几个容易出错的地方"></a>六、几个容易出错的地方</h2><p><strong>比较函数必须严格弱序。</strong> 先比 key 再比 seq，保证同一 (key, seq) 不会被判定为”互相小于”。比较函数有歧义，<code>FindGreaterOrEqual</code> 会死循环。一个典型的错误写法是先比 seq 再比 key：同 key 不同 seq 的两个节点会互相”小于”，查找直接卡死。</p>
+<h2 id="容易出错的地方"><a href="#容易出错的地方" class="headerlink" title="容易出错的地方"></a>容易出错的地方</h2><p><strong>比较函数必须严格弱序。</strong> 先比 key 再比 seq，保证同一 (key, seq) 不会被判定为”互相小于”。比较函数有歧义，<code>FindGreaterOrEqual</code> 会死循环。一个典型的错误写法是先比 seq 再比 key：同 key 不同 seq 的两个节点会互相”小于”，查找直接卡死。</p>
 <p><strong>head 要占满最高层。</strong> <code>head_ = NewNode(&quot;&quot;, MemEntry&#123;&#125;, kMaxHeight)</code>。不然新节点高度超过当前 <code>height_</code> 时，上面几层没有起点。</p>
 <p><strong><code>height_</code> 的更新顺序在并发版里是关键。</strong> 单写者场景先改后改都行。有多个读者的话，必须先接线再改 <code>height_</code>，配合 release 语义，否则读者看到新层时底层还没接好。</p>
 <p><strong>Arena 析构要逐节点调 <code>~Node</code>。</strong> Arena 只管释放内存，不管构造在上面的对象。<code>std::string</code> 可能持有堆内存，所以析构要沿第 0 层逐个调：</p>
 <figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs cpp">~<span class="hljs-built_in">SkipList</span>() &#123;<br>    Node* node = head_;<br>    <span class="hljs-keyword">while</span> (node != <span class="hljs-literal">nullptr</span>) &#123;<br>        Node* next = node-&gt;next[<span class="hljs-number">0</span>];<br>        node-&gt;~<span class="hljs-built_in">Node</span>();<br>        node = next;<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p>如果跳表里只存 POD，这步可以省；只要有一个成员是非平凡析构，就必须做。</p>
-<h2 id="七、总结"><a href="#七、总结" class="headerlink" title="七、总结"></a>七、总结</h2><p>跳表的本质是<strong>用随机性换实现简单性</strong>：不维护精确平衡，靠几何分布的层高让期望够好。它比红黑树容易写、容易调、容易并发化，代价是常数项和最坏情况稍差，而这两点在 MemTable 这个场景下都能接受。</p>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>跳表的本质是<strong>用随机性换实现简单性</strong>：不维护精确平衡，靠几何分布的层高让期望够好。它比红黑树容易写、容易调、容易并发化，代价是常数项和最坏情况稍差，而这两点在 MemTable 这个场景下都能接受。</p>
 <p>落到 LSM 上，跳表要多解决三件事：<strong>内存从哪来</strong>（Arena 一次性分配、整体回收）、<strong>怎么表达多版本</strong>（排序键变成 (key, seq)）、<strong>怎么和快照配合</strong>（定位后取第一个 seq ≤ snapshot 的版本）。</p>
 <h2 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h2><ul>
 <li>Pugh, W. <em>Skip Lists: A Probabilistic Alternative to Balanced Trees</em>, 1989</li>

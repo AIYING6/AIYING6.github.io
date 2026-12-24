@@ -1,0 +1,41 @@
+/* ---------- 右侧目录对齐优化 ---------- */
+.tocbot-list ol {
+  padding-left: 0.9rem;
+}
+.toc-list-item {
+  position: relative;
+  padding: 0.22rem 0 0.22rem 0.75rem;
+  line-height: 1.55;
+  -webkit-line-clamp: 2;
+}
+.toc-list-item::before {
+  left: 0.1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  height: 0;
+}
+.toc-list-item.is-active-li::before {
+  height: 1.1rem;
+  margin: 0;
+}
+.tocbot-list a {
+  display: inline;
+  vertical-align: middle;
+  word-break: break-word;
+}
+.toc-toggle {
+  width: 0.85rem;
+  margin-right: 0.25rem;
+  font-size: 0.8rem;
+  vertical-align: middle;
+}
+.toc-toggle-placeholder {
+  width: 0.85rem;
+}
+.tocbot-list > .toc-list-item > a {
+  font-weight: 500;
+}
+.tocbot-active-link {
+  font-weight: 600;
+}
