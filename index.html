@@ -15,21 +15,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
   <meta http-equiv="x-ua-compatible" content="ie=edge">
   
-    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
-  
   <meta name="theme-color" content="#2f4154">
   <meta name="author" content="AIYING">
-  <meta name="keywords" content="博客, 随笔">
+  <meta name="keywords" content="博客">
   
-    <meta name="description" content="AIYING 的个人博客">
-<meta property="og:type" content="website">
+    <meta property="og:type" content="website">
 <meta property="og:title" content="AIYING&#39;S BLOG">
 <meta property="og:url" content="https://aiying6.github.io/index.html">
 <meta property="og:site_name" content="AIYING&#39;S BLOG">
-<meta property="og:description" content="AIYING 的个人博客">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:author" content="AIYING">
-<meta property="article:tag" content="博客, 随笔">
+<meta property="article:tag" content="博客">
 <meta name="twitter:card" content="summary_large_image">
   
   
@@ -297,7 +293,7 @@
       <div class="banner-text text-center fade-in-up">
         <div class="h2">
           
-            <span id="subtitle" data-typed-text="在隆冬，我终于知道，我身上有一个不可战胜的夏天。"></span>
+            <span id="subtitle" data-typed-text="从冬天开始"></span>
           
         </div>
 
@@ -335,7 +331,91 @@
   <div class="row mx-auto index-card">
     
     
-    <article class="col-12 col-md-12 mx-auto index-info">
+      <div class="col-12 col-md-4 m-auto index-img">
+        <a href="/2026/12/24/skiplist/" target="_self">
+          <img src="/img/default.png" srcset="/img/loading.gif" lazyload alt="跳表：从概率平衡到 LSM-Tree 的 MemTable">
+        </a>
+      </div>
+    
+    <article class="col-12 col-md-8 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/12/24/skiplist/" target="_self">
+          跳表：从概率平衡到 LSM-Tree 的 MemTable
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt " href="/2026/12/24/skiplist/" target="_self">
+        <div>
+          跳表的原理并不复杂，但把每一个"为什么"都追问下去，会发现不少值得展开的细节：随机层高为什么能保证 O(log n)、p=1/4 比 1/2 好在哪、Arena 怎么管内存、排序键为什么要带 sequence、LevelDB 和 Redis 各自做了什么取舍。这篇从 Pugh 的论文讲到 LSM-Tree MemTable 的具体实现，把这些点逐个对清楚。
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-12-24 18:30" pubdate>
+              2026年12月24日
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/%E5%AD%98%E5%82%A8/" class="category-chain-item">存储</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/%E5%AD%98%E5%82%A8/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/" class="category-chain-item">数据结构</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/">#数据结构</a>
+            
+              <a href="/tags/%E5%AD%98%E5%82%A8%E7%B3%BB%E7%BB%9F/">#存储系统</a>
+            
+              <a href="/tags/C/">#C++</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+      <div class="col-12 col-md-4 m-auto index-img">
+        <a href="/2025/10/23/from-winter/" target="_self">
+          <img src="/img/default.png" srcset="/img/loading.gif" lazyload alt="从冬天开始">
+        </a>
+      </div>
+    
+    <article class="col-12 col-md-8 mx-auto index-info">
       <h2 class="index-header">
         
         <a href="/2025/10/23/from-winter/" target="_self">
@@ -344,7 +424,7 @@
       </h2>
 
       
-      <a class="index-excerpt index-excerpt__noimg" href="/2025/10/23/from-winter/" target="_self">
+      <a class="index-excerpt " href="/2025/10/23/from-winter/" target="_self">
         <div>
           在隆冬，我终于知道，我身上有一个不可战胜的夏天。—— 加缪
         </div>
@@ -355,7 +435,7 @@
           <div class="post-meta mr-3">
             <i class="iconfont icon-date"></i>
             <time datetime="2025-10-23 14:37" pubdate>
-              2025-10-23
+              2025年10月23日
             </time>
           </div>
         
@@ -441,7 +521,12 @@
     <div class="footer-inner">
   
     <div class="footer-content">
-       <span>Copyright &copy; 2025-present AIYING</span> <span style="margin:0 8px;">|</span> <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+      <span>Copyright &copy; 2025-present AIYING</span>
+<span style="margin:0 8px;">|</span>
+<a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a>
+<i class="iconfont icon-love"></i>
+<a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a>
+
     </div>
   
   

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" width="860" height="330" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <rect width="860" height="330" fill="#ffffff"/>
+  <text x="430" y="30" font-size="15" fill="#111827" text-anchor="middle" font-weight="600">两个工业级跳表实现的设计取舍</text>
+
+  <!-- header -->
+  <rect x="40" y="50" width="780" height="36" fill="#1f2937"/>
+  <g font-size="12" fill="#fff" font-weight="600">
+    <text x="56" y="73">维度</text>
+    <text x="280" y="73">LevelDB（MemTable）</text>
+    <text x="580" y="73">Redis（zset）</text>
+  </g>
+
+  <!-- rows -->
+  <g font-size="12" fill="#374151">
+    <rect x="40" y="86" width="780" height="40" fill="#fff"/>
+    <text x="56" y="110" fill="#6b7280">并发模型</text>
+    <text x="280" y="110">单写多读，读无锁</text>
+    <text x="580" y="110">单线程（IO 线程隔离）</text>
+
+    <rect x="40" y="126" width="780" height="40" fill="#f9fafb"/>
+    <text x="56" y="150" fill="#6b7280">节点内存</text>
+    <text x="280" y="150">Arena + 柔性数组 next[1]</text>
+    <text x="580" y="150">malloc + 柔性数组 level[]</text>
+
+    <rect x="40" y="166" width="780" height="40" fill="#fff"/>
+    <text x="56" y="190" fill="#6b7280">层高概率 p</text>
+    <text x="280" y="190">1/4，kMaxHeight = 12</text>
+    <text x="580" y="190">1/4（ZSKIPLIST_P = 0.25）</text>
+
+    <rect x="40" y="206" width="780" height="40" fill="#f9fafb"/>
+    <text x="56" y="230" fill="#6b7280">随机数</text>
+    <text x="280" y="230">基于线程局部状态</text>
+    <text x="580" y="230">自定义 LCG</text>
+
+    <rect x="40" y="246" width="780" height="40" fill="#fff"/>
+    <text x="56" y="270" fill="#6b7280">排序键</text>
+    <text x="280" y="270">(user_key, seq) 编码进 InternalKey</text>
+    <text x="580" y="270">score → member</text>
+  </g>
+  <g stroke="#e5e7eb" stroke-width="1">
+    <line x1="40" y1="86" x2="820" y2="86"/><line x1="40" y1="126" x2="820" y2="126"/><line x1="40" y1="166" x2="820" y2="166"/><line x1="40" y1="206" x2="820" y2="206"/><line x1="40" y1="246" x2="820" y2="246"/><line x1="40" y1="286" x2="820" y2="286"/>
+    <line x1="260" y1="50" x2="260" y2="286"/><line x1="560" y1="50" x2="560" y2="286"/>
+  </g>
+  <text x="430" y="312" font-size="11" fill="#6b7280" text-anchor="middle">自己实现时，每一行都是一个要做的决定：单写者可以省掉原子操作，柔性数组换一次分配，确定性种子换可复现的测试</text>
+</svg>

@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 420" width="860" height="420" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <rect width="860" height="420" fill="#ffffff"/>
+  <text x="430" y="30" font-size="15" fill="#111827" text-anchor="middle" font-weight="600">插入 18，随机高度 = 2</text>
+
+  <!-- =====上半：插入前，记录前驱===== -->
+  <text x="60" y="68" font-size="12" fill="#6b7280">① 查找 18，顺手记下每层最后一个 &lt; 18 的节点 → prev[]</text>
+  <g font-size="12" fill="#9ca3af" text-anchor="end">
+    <text x="60" y="105">L2</text><text x="60" y="165">L1</text><text x="60" y="225">L0</text>
+  </g>
+  <g stroke="#f3f4f6" stroke-width="1">
+    <line x1="70" y1="101" x2="820" y2="101"/><line x1="70" y1="161" x2="820" y2="161"/><line x1="70" y1="221" x2="820" y2="221"/>
+  </g>
+  <!-- head -->
+  <g>
+    <rect x="80" y="87" width="40" height="28" rx="5" fill="#1f2937"/><text x="100" y="106" font-size="13" fill="#fff" text-anchor="middle">H</text>
+    <rect x="80" y="147" width="40" height="28" rx="5" fill="#1f2937"/><text x="100" y="166" font-size="13" fill="#fff" text-anchor="middle">H</text>
+    <rect x="80" y="207" width="40" height="28" rx="5" fill="#1f2937"/><text x="100" y="226" font-size="13" fill="#fff" text-anchor="middle">H</text>
+    <line x1="100" y1="115" x2="100" y2="147" stroke="#1f2937" stroke-width="2"/>
+    <line x1="100" y1="175" x2="100" y2="207" stroke="#1f2937" stroke-width="2"/>
+  </g>
+  <!-- 1 (h3) -->
+  <g>
+    <rect x="160" y="87" width="40" height="28" rx="5" fill="#3b82f6"/><text x="180" y="106" font-size="13" fill="#fff" text-anchor="middle">1</text>
+    <rect x="160" y="147" width="40" height="28" rx="5" fill="#3b82f6"/><text x="180" y="166" font-size="13" fill="#fff" text-anchor="middle">1</text>
+    <rect x="160" y="207" width="40" height="28" rx="5" fill="#3b82f6"/><text x="180" y="226" font-size="13" fill="#fff" text-anchor="middle">1</text>
+    <line x1="180" y1="115" x2="180" y2="147" stroke="#3b82f6" stroke-width="2"/>
+    <line x1="180" y1="175" x2="180" y2="207" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+  <!-- 9 (h3) -->
+  <g>
+    <rect x="320" y="87" width="40" height="28" rx="5" fill="#3b82f6"/><text x="340" y="106" font-size="13" fill="#fff" text-anchor="middle">9</text>
+    <rect x="320" y="147" width="40" height="28" rx="5" fill="#3b82f6"/><text x="340" y="166" font-size="13" fill="#fff" text-anchor="middle">9</text>
+    <rect x="320" y="207" width="40" height="28" rx="5" fill="#3b82f6"/><text x="340" y="226" font-size="13" fill="#fff" text-anchor="middle">9</text>
+    <line x1="340" y1="115" x2="340" y2="147" stroke="#3b82f6" stroke-width="2"/>
+    <line x1="340" y1="175" x2="340" y2="207" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+  <!-- 15 (h2) -->
+  <g>
+    <rect x="480" y="147" width="40" height="28" rx="5" fill="#3b82f6"/><text x="500" y="166" font-size="13" fill="#fff" text-anchor="middle">15</text>
+    <rect x="480" y="207" width="40" height="28" rx="5" fill="#3b82f6"/><text x="500" y="226" font-size="13" fill="#fff" text-anchor="middle">15</text>
+    <line x1="500" y1="175" x2="500" y2="207" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+  <!-- 25 (h3) -->
+  <g>
+    <rect x="640" y="87" width="40" height="28" rx="5" fill="#3b82f6"/><text x="660" y="106" font-size="13" fill="#fff" text-anchor="middle">25</text>
+    <rect x="640" y="147" width="40" height="28" rx="5" fill="#3b82f6"/><text x="660" y="166" font-size="13" fill="#fff" text-anchor="middle">25</text>
+    <rect x="640" y="207" width="40" height="28" rx="5" fill="#3b82f6"/><text x="660" y="226" font-size="13" fill="#fff" text-anchor="middle">25</text>
+    <line x1="660" y1="115" x2="660" y2="147" stroke="#3b82f6" stroke-width="2"/>
+    <line x1="660" y1="175" x2="660" y2="207" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+  <!-- arrows top -->
+  <g stroke="#6b7280" stroke-width="1.5" marker-end="url(#ar)">
+    <line x1="120" y1="101" x2="160" y2="101"/><line x1="200" y1="101" x2="320" y2="101"/><line x1="360" y1="101" x2="640" y2="101"/><line x1="680" y1="101" x2="800" y2="101"/>
+    <line x1="120" y1="161" x2="160" y2="161"/><line x1="200" y1="161" x2="320" y2="161"/><line x1="360" y1="161" x2="480" y2="161"/><line x1="520" y1="161" x2="640" y2="161"/><line x1="680" y1="161" x2="800" y2="161"/>
+    <line x1="120" y1="221" x2="160" y2="221"/><line x1="200" y1="221" x2="320" y2="221"/><line x1="360" y1="221" x2="480" y2="221"/><line x1="520" y1="221" x2="640" y2="221"/><line x1="680" y1="221" x2="800" y2="221"/>
+  </g>
+  <!-- prev labels -->
+  <g font-size="11" fill="#16a34a" font-weight="600">
+    <text x="348" y="82">prev[2]</text>
+    <text x="508" y="142">prev[1]</text>
+    <text x="508" y="202">prev[0]</text>
+  </g>
+  <!-- 18 ghost -->
+  <rect x="560" y="147" width="40" height="28" rx="5" fill="#f0fdf4" stroke="#16a34a" stroke-dasharray="3 3"/><text x="580" y="166" font-size="13" fill="#16a34a" text-anchor="middle">18</text>
+  <rect x="560" y="207" width="40" height="28" rx="5" fill="#f0fdf4" stroke="#16a34a" stroke-dasharray="3 3"/><text x="580" y="226" font-size="13" fill="#16a34a" text-anchor="middle">18</text>
+  <line x1="580" y1="175" x2="580" y2="207" stroke="#16a34a" stroke-width="2" stroke-dasharray="3 3"/>
+
+  <!-- =====下半：接线===== -->
+  <text x="60" y="290" font-size="12" fill="#6b7280">② 对每一层：node.next[l] = prev[l].next[l]; prev[l].next[l] = node</text>
+  <g font-size="12" fill="#9ca3af" text-anchor="end">
+    <text x="60" y="327">L1</text><text x="60" y="387">L0</text>
+  </g>
+  <g stroke="#f3f4f6" stroke-width="1">
+    <line x1="70" y1="323" x2="820" y2="323"/><line x1="70" y1="383" x2="820" y2="383"/>
+  </g>
+  <g>
+    <rect x="80" y="309" width="40" height="28" rx="5" fill="#1f2937"/><text x="100" y="328" font-size="13" fill="#fff" text-anchor="middle">H</text>
+    <rect x="80" y="369" width="40" height="28" rx="5" fill="#1f2937"/><text x="100" y="388" font-size="13" fill="#fff" text-anchor="middle">H</text>
+    <line x1="100" y1="337" x2="100" y2="369" stroke="#1f2937" stroke-width="2"/>
+  </g>
+  <g>
+    <rect x="160" y="309" width="40" height="28" rx="5" fill="#3b82f6"/><text x="180" y="328" font-size="13" fill="#fff" text-anchor="middle">1</text>
+    <rect x="160" y="369" width="40" height="28" rx="5" fill="#3b82f6"/><text x="180" y="388" font-size="13" fill="#fff" text-anchor="middle">1</text>
+    <line x1="180" y1="337" x2="180" y2="369" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+  <g>
+    <rect x="320" y="309" width="40" height="28" rx="5" fill="#3b82f6"/><text x="340" y="328" font-size="13" fill="#fff" text-anchor="middle">9</text>
+    <rect x="320" y="369" width="40" height="28" rx="5" fill="#3b82f6"/><text x="340" y="388" font-size="13" fill="#fff" text-anchor="middle">9</text>
+    <line x1="340" y1="337" x2="340" y2="369" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+  <g>
+    <rect x="480" y="369" width="40" height="28" rx="5" fill="#3b82f6"/><text x="500" y="388" font-size="13" fill="#fff" text-anchor="middle">15</text>
+  </g>
+  <!-- 18 inserted -->
+  <g>
+    <rect x="560" y="309" width="40" height="28" rx="5" fill="#16a34a"/><text x="580" y="328" font-size="13" fill="#fff" text-anchor="middle" font-weight="600">18</text>
+    <rect x="560" y="369" width="40" height="28" rx="5" fill="#16a34a"/><text x="580" y="388" font-size="13" fill="#fff" text-anchor="middle" font-weight="600">18</text>
+    <line x1="580" y1="337" x2="580" y2="369" stroke="#16a34a" stroke-width="2"/>
+  </g>
+  <g>
+    <rect x="640" y="309" width="40" height="28" rx="5" fill="#3b82f6"/><text x="660" y="328" font-size="13" fill="#fff" text-anchor="middle">25</text>
+    <rect x="640" y="369" width="40" height="28" rx="5" fill="#3b82f6"/><text x="660" y="388" font-size="13" fill="#fff" text-anchor="middle">25</text>
+    <line x1="660" y1="337" x2="660" y2="369" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+  <!-- unchanged arrows -->
+  <g stroke="#6b7280" stroke-width="1.5" marker-end="url(#ar)">
+    <line x1="120" y1="323" x2="160" y2="323"/><line x1="200" y1="323" x2="320" y2="323"/>
+    <line x1="120" y1="383" x2="160" y2="383"/><line x1="200" y1="383" x2="320" y2="383"/><line x1="360" y1="383" x2="480" y2="383"/>
+    <line x1="680" y1="383" x2="800" y2="383"/>
+  </g>
+  <!-- new arrows (green) -->
+  <g stroke="#16a34a" stroke-width="2.5" marker-end="url(#arG)">
+    <line x1="360" y1="323" x2="560" y2="323"/>
+    <line x1="600" y1="323" x2="640" y2="323"/>
+    <line x1="520" y1="383" x2="560" y2="383"/>
+    <line x1="600" y1="383" x2="640" y2="383"/>
+  </g>
+  <text x="420" y="345" font-size="11" fill="#16a34a">L1: prev[1]=9 → 18 → 25</text>
+  <text x="540" y="350" font-size="11" fill="#16a34a" text-anchor="end"> </text>
+</svg>
