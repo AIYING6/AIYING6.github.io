@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 380" width="860" height="380" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+  <rect width="860" height="380" fill="#ffffff"/>
+  <text x="430" y="30" font-size="15" fill="#111827" text-anchor="middle" font-weight="600">Arena 只负责内存，不负责对象生命周期</text>
+
+  <!-- Arena memory -->
+  <rect x="60" y="60" width="380" height="270" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="76" y="84" font-size="12" fill="#1e40af" font-weight="600">Arena 内存（new std::byte[]）</text>
+
+  <!-- Node objects on arena -->
+  <g font-size="10">
+    <!-- node 1 -->
+    <rect x="80" y="100" width="150" height="70" rx="4" fill="#3b82f6"/>
+    <text x="155" y="120" fill="#fff" text-anchor="middle" font-weight="600">Node（placement new）</text>
+    <text x="90" y="140" fill="#dbeafe" font-family="Consolas, monospace">key: std::string</text>
+    <text x="90" y="156" fill="#dbeafe" font-family="Consolas, monospace">entry: {seq, tomb, value}</text>
+    <!-- node 2 -->
+    <rect x="270" y="100" width="150" height="70" rx="4" fill="#3b82f6"/>
+    <text x="345" y="120" fill="#fff" text-anchor="middle" font-weight="600">Node</text>
+    <text x="280" y="140" fill="#dbeafe" font-family="Consolas, monospace">key: std::string</text>
+    <text x="280" y="156" fill="#dbeafe" font-family="Consolas, monospace">entry</text>
+    <!-- next arrays -->
+    <rect x="80" y="190" width="150" height="40" rx="4" fill="#93c5fd"/>
+    <text x="155" y="208" fill="#1e3a8a" text-anchor="middle">Node** next[h]</text>
+    <text x="155" y="222" fill="#1e3a8a" text-anchor="middle">指针数组</text>
+    <rect x="270" y="190" width="150" height="40" rx="4" fill="#93c5fd"/>
+    <text x="345" y="208" fill="#1e3a8a" text-anchor="middle">Node** next[h]</text>
+    <text x="345" y="222" fill="#1e3a8a" text-anchor="middle">指针数组</text>
+  </g>
+
+  <!-- heap strings owned by std::string -->
+  <g font-size="10" text-anchor="middle">
+    <rect x="540" y="95" width="120" height="32" rx="4" fill="#fde68a" stroke="#d97706"/>
+    <text x="600" y="115" fill="#92400e">"user_key_001"</text>
+    <rect x="540" y="135" width="120" height="32" rx="4" fill="#fde68a" stroke="#d97706"/>
+    <text x="600" y="155" fill="#92400e">"value blob…"</text>
+    <rect x="700" y="95" width="120" height="32" rx="4" fill="#fde68a" stroke="#d97706"/>
+    <text x="760" y="115" fill="#92400e">"user_key_002"</text>
+    <rect x="700" y="135" width="120" height="32" rx="4" fill="#fde68a" stroke="#d97706"/>
+    <text x="760" y="155" fill="#92400e">"value blob…"</text>
+  </g>
+  <text x="680" y="82" font-size="11" fill="#92400e" text-anchor="middle" font-weight="600">堆上的字符串缓冲（std::string 自己 malloc 的）</text>
+  <!-- arrows from string members to heap -->
+  <g stroke="#d97706" stroke-width="1.2" stroke-dasharray="3 2" marker-end="url(#ar)">
+    <line x1="230" y1="136" x2="540" y2="111"/>
+    <line x1="230" y1="152" x2="540" y2="151"/>
+    <line x1="420" y1="136" x2="700" y2="111"/>
+    <line x1="420" y1="152" x2="700" y2="151"/>
+  </g>
+
+  <!-- destruction flow -->
+  <text x="60" y="262" font-size="12" fill="#374151" font-weight="600">析构顺序</text>
+  <g font-size="11">
+    <rect x="80" y="274" width="110" height="38" rx="4" fill="#fecaca" stroke="#dc2626"/>
+    <text x="135" y="298" fill="#7f1d1d" text-anchor="middle">① ~Node() 逐个调</text>
+    <line x1="190" y1="293" x2="215" y2="293" stroke="#6b7280" stroke-width="1.5" marker-end="url(#ar)"/>
+    <rect x="220" y="274" width="110" height="38" rx="4" fill="#fde68a" stroke="#d97706"/>
+    <text x="275" y="298" fill="#92400e" text-anchor="middle">② string 释放堆</text>
+    <line x1="330" y1="293" x2="355" y2="293" stroke="#6b7280" stroke-width="1.5" marker-end="url(#ar)"/>
+    <rect x="360" y="274" width="80" height="38" rx="4" fill="#1f2937"/>
+    <text x="400" y="298" fill="#fff" text-anchor="middle">③ Arena 释放</text>
+  </g>
+  <text x="80" y="322" font-size="10" fill="#dc2626" font-weight="600">跳过 ① 直接释放 Arena → string 的堆缓冲泄漏，AddressSanitizer 会报 leak</text>
+
+  <!-- right: rules -->
+  <rect x="500" y="200" width="300" height="130" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="516" y="222" font-size="12" fill="#0f172a" font-weight="600">什么时候必须手动析构</text>
+  <g font-size="11" fill="#374151">
+    <text x="516" y="244">• 成员含 std::string / std::vector / std::map</text>
+    <text x="516" y="264">• 任何持有可能指向堆的指针的 RAII 类型</text>
+    <text x="516" y="284">• 有非平凡的 ~T()</text>
+    <text x="516" y="308" fill="#16a34a" font-weight="600">全是 POD / 平凡析构 → 直接释放 Arena 即可</text>
+  </g>
+</svg>

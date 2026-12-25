@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" width="860" height="360" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <rect width="860" height="360" fill="#ffffff"/>
+  <text x="430" y="30" font-size="15" fill="#111827" text-anchor="middle" font-weight="600">Arena 把 N 次 malloc 变成 1 次预分配 + N 次指针移动</text>
+
+  <!-- left: malloc per node -->
+  <text x="215" y="70" font-size="13" fill="#374151" text-anchor="middle" font-weight="600">逐个 new / malloc</text>
+  <g font-size="11" text-anchor="middle">
+    <rect x="60"  y="90" width="70" height="34" rx="4" fill="#fecaca" stroke="#dc2626"/><text x="95"  y="111" fill="#7f1d1d">malloc</text>
+    <rect x="150" y="90" width="70" height="34" rx="4" fill="#fecaca" stroke="#dc2626"/><text x="185" y="111" fill="#7f1d1d">malloc</text>
+    <rect x="240" y="90" width="70" height="34" rx="4" fill="#fecaca" stroke="#dc2626"/><text x="275" y="111" fill="#7f1d1d">malloc</text>
+    <rect x="330" y="90" width="70" height="34" rx="4" fill="#fecaca" stroke="#dc2626"/><text x="365" y="111" fill="#7f1d1d">malloc</text>
+    <rect x="100" y="145" width="70" height="34" rx="4" fill="#fecaca" stroke="#dc2626"/><text x="135" y="166" fill="#7f1d1d">malloc</text>
+    <rect x="200" y="145" width="70" height="34" rx="4" fill="#fecaca" stroke="#dc2626"/><text x="235" y="166" fill="#7f1d1d">malloc</text>
+    <rect x="290" y="145" width="70" height="34" rx="4" fill="#fecaca" stroke="#dc2626"/><text x="325" y="166" fill="#7f1d1d">malloc</text>
+  </g>
+  <!-- scattered positions to show fragmentation -->
+  <g font-size="11" text-anchor="middle" opacity="0.55">
+    <rect x="70"  y="210" width="46" height="30" rx="4" fill="#f3f4f6" stroke="#d1d5db"/><text x="93"  y="229" fill="#6b7280">heap</text>
+    <rect x="170" y="210" width="46" height="30" rx="4" fill="#f3f4f6" stroke="#d1d5db"/><text x="193" y="229" fill="#6b7280">heap</text>
+    <rect x="255" y="210" width="46" height="30" rx="4" fill="#f3f4f6" stroke="#d1d5db"/><text x="278" y="229" fill="#6b7280">heap</text>
+    <rect x="345" y="210" width="46" height="30" rx="4" fill="#f3f4f6" stroke="#d1d5db"/><text x="368" y="229" fill="#6b7280">heap</text>
+  </g>
+  <g font-size="11" fill="#6b7280">
+    <text x="60" y="275">• 每次分配走 malloc，有锁 / 有元数据开销</text>
+    <text x="60" y="295">• 地址分散，缓存命中率低</text>
+    <text x="60" y="315">• 析构要逐个 delete</text>
+  </g>
+
+  <!-- right: arena -->
+  <text x="645" y="70" font-size="13" fill="#374151" text-anchor="middle" font-weight="600">Arena 一次预分配</text>
+  <rect x="470" y="90" width="350" height="110" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="482" y="108" font-size="11" fill="#1e40af">block（4 KB，一次 new）</text>
+  <g font-size="11" text-anchor="middle">
+    <rect x="482" y="118" width="58" height="32" rx="3" fill="#3b82f6"/><text x="511" y="138" fill="#fff">node</text>
+    <rect x="546" y="118" width="58" height="32" rx="3" fill="#3b82f6"/><text x="575" y="138" fill="#fff">node</text>
+    <rect x="610" y="118" width="58" height="32" rx="3" fill="#3b82f6"/><text x="639" y="138" fill="#fff">node</text>
+    <rect x="674" y="118" width="58" height="32" rx="3" fill="#3b82f6"/><text x="703" y="138" fill="#fff">node</text>
+    <rect x="738" y="118" width="58" height="32" rx="3" fill="#bfdbfe"/><text x="767" y="138" fill="#1e3a8a">free</text>
+    <rect x="482" y="158" width="58" height="32" rx="3" fill="#3b82f6"/><text x="511" y="178" fill="#fff">node</text>
+    <rect x="546" y="158" width="58" height="32" rx="3" fill="#3b82f6"/><text x="575" y="178" fill="#fff">node</text>
+    <rect x="610" y="158" width="58" height="32" rx="3" fill="#bfdbfe"/><text x="639" y="178" fill="#1e3a8a">free</text>
+  </g>
+  <!-- bump pointer arrow -->
+  <line x1="674" y1="205" x2="674" y2="200" stroke="#16a34a" stroke-width="2"/>
+  <text x="674" y="220" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="600">↑ current_ 指针</text>
+  <line x1="480" y1="228" x2="670" y2="228" stroke="#16a34a" stroke-width="2.5" marker-end="url(#ar)"/>
+  <text x="575" y="245" font-size="11" fill="#16a34a" text-anchor="middle">分配 = current_ += bytes; remaining_ -= bytes</text>
+  <g font-size="11" fill="#6b7280">
+    <text x="470" y="275">• 分配是 O(1)，不走 malloc</text>
+    <text x="470" y="295">• 地址连续，缓存友好</text>
+    <text x="470" y="315">• 整体释放，一次 delete[]</text>
+  </g>
+</svg>

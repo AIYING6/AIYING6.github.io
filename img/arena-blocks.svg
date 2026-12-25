@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" width="860" height="400" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <rect width="860" height="400" fill="#ffffff"/>
+  <text x="430" y="30" font-size="15" fill="#111827" text-anchor="middle" font-weight="600">多个 block 串成一条链，新 block 大小 = max(默认值, 本次请求)</text>
+
+  <!-- Arena object -->
+  <rect x="60" y="60" width="200" height="130" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="160" y="84" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="600">Arena</text>
+  <g font-size="11" fill="#334155" font-family="Consolas, 'Courier New', monospace">
+    <text x="76" y="108">block_bytes_  = 4096</text>
+    <text x="76" y="128">current_      ──┐</text>
+    <text x="76" y="148">remaining_    = 120</text>
+    <text x="76" y="168">blocks_       [3]</text>
+  </g>
+
+  <!-- blocks vector -->
+  <rect x="330" y="70" width="70" height="34" rx="4" fill="#1f2937"/>
+  <text x="365" y="92" font-size="11" fill="#fff" text-anchor="middle">blocks_[0]</text>
+  <rect x="330" y="114" width="70" height="34" rx="4" fill="#1f2937"/>
+  <text x="365" y="136" font-size="11" fill="#fff" text-anchor="middle">blocks_[1]</text>
+  <rect x="330" y="158" width="70" height="34" rx="4" fill="#1f2937"/>
+  <text x="365" y="180" font-size="11" fill="#fff" text-anchor="middle">blocks_[2]</text>
+  <g stroke="#6b7280" stroke-width="1.5" marker-end="url(#ar)">
+    <line x1="260" y1="170" x2="330" y2="90"/>
+    <line x1="260" y1="170" x2="330" y2="131"/>
+    <line x1="260" y1="170" x2="330" y2="175"/>
+  </g>
+
+  <!-- heap blocks -->
+  <g>
+    <!-- block 0: full -->
+    <rect x="450" y="70" width="200" height="40" rx="4" fill="#3b82f6"/>
+    <text x="550" y="95" font-size="11" fill="#fff" text-anchor="middle">block 0 · 4 KB · 已满</text>
+    <!-- block 1: full -->
+    <rect x="450" y="120" width="200" height="40" rx="4" fill="#3b82f6"/>
+    <text x="550" y="145" font-size="11" fill="#fff" text-anchor="middle">block 1 · 4 KB · 已满</text>
+    <!-- block 2: current, partial -->
+    <rect x="450" y="170" width="200" height="40" rx="4" fill="#bfdbfe" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="450" y="170" width="165" height="40" rx="4" fill="#3b82f6"/>
+    <text x="533" y="195" font-size="11" fill="#fff" text-anchor="middle">block 2 · 已用</text>
+    <text x="632" y="195" font-size="10" fill="#1e40af" text-anchor="middle">free</text>
+  </g>
+  <g stroke="#6b7280" stroke-width="1.5" marker-end="url(#ar)">
+    <line x1="400" y1="87" x2="450" y2="87"/>
+    <line x1="400" y1="131" x2="450" y2="137"/>
+    <line x1="400" y1="175" x2="450" y2="187"/>
+  </g>
+  <!-- current_ pointer -->
+  <path d="M 615 170 L 615 158 L 640 158" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#ar)"/>
+  <text x="648" y="162" font-size="11" fill="#16a34a" font-weight="600">current_</text>
+
+  <!-- fallback scenarios -->
+  <text x="60" y="245" font-size="13" fill="#374151" font-weight="600">当前 block 放不下时，三种策略</text>
+  <g font-size="11">
+    <!-- strategy A -->
+    <rect x="60" y="260" width="235" height="115" rx="6" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="76" y="282" fill="#0f172a" font-weight="600" font-size="12">A. 丢弃剩余，开新 block</text>
+    <text x="76" y="304" fill="#6b7280">剩余 120 B 直接浪费，新 block</text>
+    <text x="76" y="322" fill="#6b7280">仍按 4 KB 开。实现最简单，</text>
+    <text x="76" y="340" fill="#6b7280">小对象场景浪费比例可控。</text>
+    <text x="76" y="362" fill="#16a34a" font-weight="600">→ 通用 Arena 的默认选择</text>
+
+    <!-- strategy B -->
+    <rect x="312" y="260" width="235" height="115" rx="6" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="328" y="282" fill="#0f172a" font-weight="600" font-size="12">B. 大对象单独开 block</text>
+    <text x="328" y="304" fill="#6b7280">请求 &gt; block 的 1/4 时，直接为它</text>
+    <text x="328" y="322" fill="#6b7280">开一个专属 block，不复用当前剩余。</text>
+    <text x="328" y="340" fill="#6b7280">避免为了放一个 1 KB 对象，</text>
+    <text x="328" y="358" fill="#6b7280">把 3 KB 的剩余空间整个丢掉。</text>
+    <text x="328" y="378" fill="#16a34a" font-weight="600">→ LevelDB 的做法</text>
+
+    <!-- strategy C -->
+    <rect x="564" y="260" width="236" height="115" rx="6" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="580" y="282" fill="#0f172a" font-weight="600" font-size="12">C. 新 block 按 max(默认, 请求)</text>
+    <text x="580" y="304" fill="#6b7280">新 block 大小取 block_bytes_ 和</text>
+    <text x="580" y="322" fill="#6b7280">本次请求的较大者。大对象天然</text>
+    <text x="580" y="340" fill="#6b7280">能装下，但当前剩余仍然浪费。</text>
+    <text x="580" y="358" fill="#6b7280">介于 A 和 B 之间。</text>
+    <text x="580" y="378" fill="#16a34a" font-weight="600">→ 结构简单 + 不怕大对象</text>
+  </g>
+</svg>

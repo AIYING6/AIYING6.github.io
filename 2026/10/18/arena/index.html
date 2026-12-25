@@ -1,0 +1,894 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/avatar.png">
+  <link rel="icon" href="/img/avatar.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="AIYING">
+  <meta name="keywords" content="Arena, 内存池, Memory Pool, LevelDB, MemTable, placement new, 对齐, C++">
+  
+    <meta name="description" content="跳表的节点从哪来？LevelDB、RocksDB 的 MemTable 都不用 new，而是从一个叫 Arena 的内存池里拿。这篇讲清楚 Arena 是怎么用一根指针把分配做到 O(1) 的、对齐分配的位运算怎么推、新 block 该开多大、以及为什么它只管内存不管生命周期。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Arena：把一千次 malloc 变成一次">
+<meta property="og:url" content="https://aiying6.github.io/2026/10/18/arena/index.html">
+<meta property="og:site_name" content="AIYING&#39;S BLOG">
+<meta property="og:description" content="跳表的节点从哪来？LevelDB、RocksDB 的 MemTable 都不用 new，而是从一个叫 Arena 的内存池里拿。这篇讲清楚 Arena 是怎么用一根指针把分配做到 O(1) 的、对齐分配的位运算怎么推、新 block 该开多大、以及为什么它只管内存不管生命周期。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://aiying6.github.io/img/arena-vs-malloc.svg">
+<meta property="og:image" content="https://aiying6.github.io/img/arena-alignment.svg">
+<meta property="og:image" content="https://aiying6.github.io/img/arena-blocks.svg">
+<meta property="og:image" content="https://aiying6.github.io/img/arena-lifetime.svg">
+<meta property="article:published_time" content="2026-10-18T02:18:00.000Z">
+<meta property="article:modified_time" content="2026-12-25T07:27:07.450Z">
+<meta property="article:author" content="AIYING">
+<meta property="article:tag" content="存储系统">
+<meta property="article:tag" content="C++">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://aiying6.github.io/img/arena-vs-malloc.svg">
+  
+  
+  
+  <title>Arena：把一千次 malloc 变成一次 - AIYING&#39;S BLOG</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+  
+<link rel="stylesheet" href="/css/toc-fix.css">
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"aiying6.github.io","root":"/","version":"1.9.9","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":true,"scope":["home"]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>AIYING&#39;S BLOG</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+<div id="mobile-grid-menu" class="d-lg-none">
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-home-fill"></i>
+                  <span>首页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/archives/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-archive-fill"></i>
+                  <span>归档</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/categories/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-category-fill"></i>
+                  <span>分类</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-tags-fill"></i>
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/about/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-user-fill"></i>
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-search-btn">
+            <a href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-search"></i>
+                <span>搜索</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="Color Toggle">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-dark" id="mobile-color-toggle-icon"></i>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/banner.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle">Arena：把一千次 malloc 变成一次</span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-10-18 10:18" pubdate>
+          2026年10月18日 上午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          5.5k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          46 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Arena：把一千次 malloc 变成一次</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>MemTable 的跳表每插一个节点就要分配内存。如果每个节点都走 <code>new</code>，几十万次写入就是几十万次 <code>malloc</code>——有锁、有元数据开销、地址还分散。LevelDB 的解法是一个 60 行的 <code>Arena</code>：预先开一大块内存，之后每次分配只是移动一根指针。这篇把这个结构拆开讲。</p>
+<h2 id="01-Arena-解决什么问题"><a href="#01-Arena-解决什么问题" class="headerlink" title="01 Arena 解决什么问题"></a>01 Arena 解决什么问题</h2><p>先看逐个 <code>malloc</code> 和 Arena 的区别：</p>
+<p><img src="/img/arena-vs-malloc.svg" srcset="/img/loading.gif" lazyload alt="Arena 与逐个 malloc 的对比"></p>
+<p><code>malloc</code> 不是免费的。glibc 的 ptmalloc 要维护空闲链表、区分 fastbin &#x2F; smallbin &#x2F; largebin、多线程下还要竞争 arena 锁。单次分配几十纳秒到几百纳秒不等，在高频小对象分配的场景下，这个开销会累积成可观的 CPU 时间。</p>
+<p>Arena 的思路是<strong>批量向系统要内存，再按需切分</strong>：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-keyword">class</span> <span class="hljs-title class_">Arena</span> &#123;<br><span class="hljs-keyword">public</span>:<br>    <span class="hljs-function"><span class="hljs-keyword">explicit</span> <span class="hljs-title">Arena</span><span class="hljs-params">(std::<span class="hljs-type">size_t</span> block_bytes = <span class="hljs-number">4096U</span>)</span></span>;<br>    <span class="hljs-function"><span class="hljs-type">void</span>* <span class="hljs-title">Allocate</span><span class="hljs-params">(std::<span class="hljs-type">size_t</span> bytes)</span></span>;<br>    <span class="hljs-function"><span class="hljs-type">void</span>* <span class="hljs-title">AllocateAligned</span><span class="hljs-params">(std::<span class="hljs-type">size_t</span> bytes, std::<span class="hljs-type">size_t</span> alignment = <span class="hljs-keyword">alignof</span>(std::<span class="hljs-type">max_align_t</span>))</span></span>;<br>    <span class="hljs-function">std::<span class="hljs-type">size_t</span> <span class="hljs-title">memory_usage</span><span class="hljs-params">()</span> <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span> </span>&#123; <span class="hljs-keyword">return</span> memory_usage_; &#125;<br><br><span class="hljs-keyword">private</span>:<br>    <span class="hljs-function"><span class="hljs-type">void</span> <span class="hljs-title">AllocateBlock</span><span class="hljs-params">(std::<span class="hljs-type">size_t</span> bytes)</span></span>;<br><br>    std::<span class="hljs-type">size_t</span> block_bytes_;              <span class="hljs-comment">// 每个 block 的默认大小</span><br>    std::vector&lt;std::unique_ptr&lt;std::byte[]&gt;&gt; blocks_;   <span class="hljs-comment">// 所有 block</span><br>    std::byte* current_&#123;<span class="hljs-literal">nullptr</span>&#125;;          <span class="hljs-comment">// 当前 block 的空闲起点</span><br>    std::<span class="hljs-type">size_t</span> remaining_&#123;<span class="hljs-number">0U</span>&#125;;            <span class="hljs-comment">// 当前 block 还剩多少</span><br>    std::<span class="hljs-type">size_t</span> memory_usage_&#123;<span class="hljs-number">0U</span>&#125;;<br>&#125;;<br></code></pre></td></tr></table></figure>
+
+<p>整个类只有五个字段。<code>blocks_</code> 持有所有开过的 block（用 <code>unique_ptr&lt;byte[]&gt;</code>，析构时自动释放），<code>current_</code> 和 <code>remaining_</code> 描述当前 block 的空闲区间。分配的时候动 <code>current_</code>，放不下就开新 block 推进 <code>blocks_</code>。</p>
+<h2 id="02-分配：一根指针的事"><a href="#02-分配：一根指针的事" class="headerlink" title="02 分配：一根指针的事"></a>02 分配：一根指针的事</h2><p>不带对齐的 <code>Allocate</code> 最简单：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-function"><span class="hljs-type">void</span>* <span class="hljs-title">Arena::Allocate</span><span class="hljs-params">(std::<span class="hljs-type">size_t</span> bytes)</span> </span>&#123;<br>    <span class="hljs-keyword">return</span> <span class="hljs-built_in">AllocateAligned</span>(bytes, <span class="hljs-keyword">alignof</span>(std::<span class="hljs-type">max_align_t</span>));<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>它直接转给 <code>AllocateAligned</code>，默认对齐到 <code>max_align_t</code>（通常是 16 字节）。真正的工作在后者：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-function"><span class="hljs-type">void</span>* <span class="hljs-title">Arena::AllocateAligned</span><span class="hljs-params">(std::<span class="hljs-type">size_t</span> bytes, std::<span class="hljs-type">size_t</span> alignment)</span> </span>&#123;<br>    <span class="hljs-keyword">if</span> (bytes == <span class="hljs-number">0U</span>) bytes = <span class="hljs-number">1U</span>;<br>    <span class="hljs-keyword">if</span> (alignment == <span class="hljs-number">0U</span> || (alignment &amp; (alignment - <span class="hljs-number">1U</span>)) != <span class="hljs-number">0U</span>)<br>        <span class="hljs-keyword">throw</span> std::<span class="hljs-built_in">bad_alloc</span>();<br><br>    <span class="hljs-keyword">auto</span> fit = [&amp;]() -&gt; <span class="hljs-type">void</span>* &#123;<br>        <span class="hljs-keyword">if</span> (current_ == <span class="hljs-literal">nullptr</span>) <span class="hljs-keyword">return</span> <span class="hljs-literal">nullptr</span>;<br>        <span class="hljs-type">const</span> <span class="hljs-keyword">auto</span> addr = <span class="hljs-keyword">reinterpret_cast</span>&lt;std::<span class="hljs-type">uintptr_t</span>&gt;(current_);<br>        <span class="hljs-type">const</span> <span class="hljs-keyword">auto</span> aligned = (addr + alignment - <span class="hljs-number">1U</span>) &amp; ~(<span class="hljs-keyword">static_cast</span>&lt;std::<span class="hljs-type">uintptr_t</span>&gt;(alignment) - <span class="hljs-number">1U</span>);<br>        <span class="hljs-type">const</span> std::<span class="hljs-type">size_t</span> padding = <span class="hljs-keyword">static_cast</span>&lt;std::<span class="hljs-type">size_t</span>&gt;(aligned - addr);<br>        <span class="hljs-keyword">if</span> (padding + bytes &gt; remaining_) <span class="hljs-keyword">return</span> <span class="hljs-literal">nullptr</span>;<br>        <span class="hljs-keyword">auto</span>* out = <span class="hljs-keyword">reinterpret_cast</span>&lt;std::byte*&gt;(aligned);<br>        current_ += padding + bytes;<br>        remaining_ -= padding + bytes;<br>        <span class="hljs-keyword">return</span> out;<br>    &#125;;<br><br>    <span class="hljs-keyword">if</span> (<span class="hljs-type">void</span>* p = <span class="hljs-built_in">fit</span>()) <span class="hljs-keyword">return</span> p;<br>    <span class="hljs-built_in">AllocateBlock</span>(bytes + alignment);<br>    <span class="hljs-keyword">if</span> (<span class="hljs-type">void</span>* p = <span class="hljs-built_in">fit</span>()) <span class="hljs-keyword">return</span> p;<br>    <span class="hljs-keyword">throw</span> std::<span class="hljs-built_in">bad_alloc</span>();<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p><code>fit</code> 是核心。它先算出<strong>对齐后的地址</strong>，再看加上 <code>bytes</code> 之后是否还在 <code>remaining_</code> 里。放得下就返回，放不下返回 <code>nullptr</code>，外层去开新 block。</p>
+<p>三步：</p>
+<ol>
+<li>对齐：<code>(addr + alignment - 1) &amp; ~(alignment - 1)</code></li>
+<li>检查：<code>padding + bytes &gt; remaining_</code>？</li>
+<li>推进：<code>current_ += padding + bytes; remaining_ -= padding + bytes</code></li>
+</ol>
+<p>没有循环、没有锁、没有系统调用。这就是 O(1) 分配。</p>
+<h2 id="03-对齐：一行位运算"><a href="#03-对齐：一行位运算" class="headerlink" title="03 对齐：一行位运算"></a>03 对齐：一行位运算</h2><p>对齐公式 <code>(addr + alignment - 1) &amp; ~(alignment - 1)</code> 看着抽象，拆开就清楚了：</p>
+<p><img src="/img/arena-alignment.svg" srcset="/img/loading.gif" lazyload alt="对齐分配的字节布局"></p>
+<p>场景：<code>current_</code> 在地址 44，要分配 8 字节、对齐到 16。</p>
+<ul>
+<li><code>44 + 15 = 59</code>，二进制 <code>...111011</code></li>
+<li><code>~15</code> 是 <code>...11110000</code>（低 4 位清零）</li>
+<li><code>59 &amp; ~15 = 48</code>，也就是 16 的倍数</li>
+<li><code>padding = 48 - 44 = 4</code></li>
+</ul>
+<p>然后在 48 处放数据，<code>current_</code> 推到 56，<code>remaining_</code> 减去 <code>4 + 8 = 12</code>。</p>
+<p>这个公式<strong>只对 2 的幂成立</strong>。所以入口要检查：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-keyword">if</span> (alignment == <span class="hljs-number">0U</span> || (alignment &amp; (alignment - <span class="hljs-number">1U</span>)) != <span class="hljs-number">0U</span>)<br>    <span class="hljs-keyword">throw</span> std::<span class="hljs-built_in">bad_alloc</span>();<br></code></pre></td></tr></table></figure>
+
+<p><code>alignment &amp; (alignment - 1)</code> 对 2 的幂恒为 0，其他值不为 0。这是判断 2 的幂的标准写法。</p>
+<h2 id="04-开新-block-该开多大"><a href="#04-开新-block-该开多大" class="headerlink" title="04 开新 block 该开多大"></a>04 开新 block 该开多大</h2><p>当前 block 放不下时，<code>AllocateBlock</code> 开一块新的：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-function"><span class="hljs-type">void</span> <span class="hljs-title">Arena::AllocateBlock</span><span class="hljs-params">(std::<span class="hljs-type">size_t</span> bytes)</span> </span>&#123;<br>    <span class="hljs-type">const</span> std::<span class="hljs-type">size_t</span> n = std::<span class="hljs-built_in">max</span>(block_bytes_, bytes);<br>    <span class="hljs-keyword">auto</span> block = std::<span class="hljs-built_in">make_unique</span>&lt;std::byte[]&gt;(n);<br>    current_ = block.<span class="hljs-built_in">get</span>();<br>    remaining_ = n;<br>    memory_usage_ += n;<br>    blocks_.<span class="hljs-built_in">push_back</span>(std::<span class="hljs-built_in">move</span>(block));<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>调用处传的是 <code>bytes + alignment</code>，所以新 block 至少能装下这次请求，哪怕对齐补了 <code>alignment - 1</code> 字节的 padding 也不会再放不下。</p>
+<p>但这浪费了——<code>alignment</code> 通常只有 8 或 16，而 <code>block_bytes_</code> 默认 4096，多要 16 字节无所谓。真正的问题在<strong>当前 block 的剩余空间</strong>：如果当前 block 还剩 3000 字节，来了一个 3500 字节的请求，直接开新 block，这 3000 字节就丢了。</p>
+<p><img src="/img/arena-blocks.svg" srcset="/img/loading.gif" lazyload alt="多 block 与三种分配策略"></p>
+<p>LevelDB 的处理方式是在 <code>AllocateFallback</code> 里判断：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-function"><span class="hljs-type">char</span>* <span class="hljs-title">Arena::AllocateFallback</span><span class="hljs-params">(<span class="hljs-type">size_t</span> bytes)</span> </span>&#123;<br>    <span class="hljs-keyword">if</span> (bytes &gt; kBlockSize / <span class="hljs-number">4</span>) &#123;<br>        <span class="hljs-comment">// 超过 block 的 1/4，单独开 block，不动当前剩余</span><br>        <span class="hljs-keyword">return</span> <span class="hljs-built_in">AllocateNewBlock</span>(bytes);<br>    &#125;<br>    <span class="hljs-comment">// 否则丢弃当前剩余，开新 block</span><br>    alloc_ptr_ = <span class="hljs-built_in">AllocateNewBlock</span>(kBlockSize);<br>    alloc_bytes_remaining_ = kBlockSize;<br>    <span class="hljs-type">char</span>* result = alloc_ptr_;<br>    alloc_ptr_ += bytes;<br>    alloc_bytes_remaining_ -= bytes;<br>    <span class="hljs-keyword">return</span> result;<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>这样大对象不会把当前 block 的剩余空间浪费掉。代价是多一个分支，而且大对象独占一个 block，用完就释放不了（要等整个 Arena 销毁）。</p>
+<p>对 MemTable 这种对象大小相对均匀的场景（跳表节点几十到几百字节），这个优化收益不大。但对通用 Arena，值得加。</p>
+<h2 id="05-和跳表怎么配合"><a href="#05-和跳表怎么配合" class="headerlink" title="05 和跳表怎么配合"></a>05 和跳表怎么配合</h2><p>跳表节点从 Arena 拿内存，用 <strong>placement new</strong> 在上面构造对象：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-function">SkipList::Node* <span class="hljs-title">SkipList::NewNode</span><span class="hljs-params">(std::string key, MemEntry entry, <span class="hljs-type">int</span> height)</span> </span>&#123;<br>    <span class="hljs-keyword">auto</span>** next = <span class="hljs-keyword">static_cast</span>&lt;Node**&gt;(<br>        arena_.<span class="hljs-built_in">AllocateAligned</span>(<span class="hljs-keyword">sizeof</span>(Node*) * height, <span class="hljs-keyword">alignof</span>(Node*)));<br>    <span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> level = <span class="hljs-number">0</span>; level &lt; height; ++level) next[level] = <span class="hljs-literal">nullptr</span>;<br><br>    <span class="hljs-type">void</span>* memory = arena_.<span class="hljs-built_in">AllocateAligned</span>(<span class="hljs-keyword">sizeof</span>(Node), <span class="hljs-keyword">alignof</span>(Node));<br>    <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> (memory) <span class="hljs-built_in">Node</span>(std::<span class="hljs-built_in">move</span>(key), std::<span class="hljs-built_in">move</span>(entry), next, height);<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>指针数组和 Node 本体分两次分配。这样对齐简单——<code>Node**</code> 按 <code>alignof(Node*)</code> 对齐，<code>Node</code> 按 <code>alignof(Node)</code> 对齐，不用手算柔性数组（LevelDB 的 <code>Node* next[1]</code>）的偏移。</p>
+<p>Arena 的意义在这里体现：MemTable 被 flush 成 SSTable 之后整个丢弃，<strong>不需要逐节点 delete</strong>，释放 <code>blocks_</code> 里所有 block 即可。</p>
+<h2 id="06-Arena-不管对象生命周期"><a href="#06-Arena-不管对象生命周期" class="headerlink" title="06 Arena 不管对象生命周期"></a>06 Arena 不管对象生命周期</h2><p>这是最容易踩的坑。Arena 只是一块内存，它不知道上面构造了什么。如果 <code>Node</code> 里有 <code>std::string</code>，string 的缓冲区是它自己 <code>malloc</code> 的，Arena 释放不了：</p>
+<p><img src="/img/arena-lifetime.svg" srcset="/img/loading.gif" lazyload alt="Arena 与对象生命周期的关系"></p>
+<p>所以 <code>~SkipList()</code> 要沿第 0 层逐个调 <code>~Node()</code>：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs cpp">SkipList::~<span class="hljs-built_in">SkipList</span>() &#123;<br>    Node* node = head_;<br>    <span class="hljs-keyword">while</span> (node != <span class="hljs-literal">nullptr</span>) &#123;<br>        Node* next = node-&gt;next[<span class="hljs-number">0</span>];<br>        node-&gt;~<span class="hljs-built_in">Node</span>();<br>        node = next;<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>跳过这一步，<code>std::string</code> 的堆缓冲就泄漏了。AddressSanitizer 跑一遍就能看到。</p>
+<p>反过来，如果节点全是 POD（<code>int</code>、<code>char[]</code>、平凡析构的结构体），Arena 直接释放就行，不需要遍历。LevelDB 的 MemTable 节点用的是 <code>char[]</code> 柔性数组存 key&#x2F;value，所以它的 Arena 析构只需要 <code>delete[] blocks_[i]</code>。</p>
+<h2 id="07-几个实现细节"><a href="#07-几个实现细节" class="headerlink" title="07 几个实现细节"></a>07 几个实现细节</h2><p><strong><code>bytes == 0</code> 当作 1。</strong> 分配 0 字节返回空指针会和”失败”混淆，所以统一给 1 字节。返回的指针不会重叠，可以安全比较。</p>
+<p><strong><code>memory_usage_</code> 记的是向系统要了多少，不是用户用了多少。</strong> 它等于所有 block 大小之和，包括 block 内部的 padding 和剩余。MemTable 用它判断是否该 flush，所以要能接受一定的高估。</p>
+<p><strong>LevelDB 的 <code>memory_usage_</code> 是 <code>std::atomic</code>。</strong> 因为 MemTable 的 <code>ApproximateMemoryUsage()</code> 会在写线程和 flush 调度线程之间被并发读。如果 Arena 只在单线程用，普通 <code>size_t</code> 就够。</p>
+<p><strong><code>blocks_</code> 用 <code>vector&lt;unique_ptr&lt;byte[]&gt;&gt;</code> 而不是 <code>vector&lt;char*&gt;</code>。</strong> 前者析构自动释放，后者要手动 <code>delete[]</code>。RAII 的好处在这里很直接。</p>
+<p><strong>不要在 Arena 上放需要单独释放的对象。</strong> Arena 不支持 <code>Free</code>。如果一个对象的生命周期比 Arena 短，它就不该从 Arena 分配。</p>
+<h2 id="08-什么时候用-Arena"><a href="#08-什么时候用-Arena" class="headerlink" title="08 什么时候用 Arena"></a>08 什么时候用 Arena</h2><p><strong>适合</strong>：</p>
+<ul>
+<li>生命周期一致的一批小对象（MemTable 节点、AST 节点、请求上下文）</li>
+<li>分配频繁、释放可以批量做</li>
+<li>对象大小相对均匀，内部碎片可控</li>
+</ul>
+<p><strong>不适合</strong>：</p>
+<ul>
+<li>对象生命周期参差不齐，需要单个释放</li>
+<li>对象很大（超过 block 大小），内部碎片比例高</li>
+<li>需要多线程并发分配（标准 Arena 不加锁，要么每个线程一个，要么加锁）</li>
+</ul>
+<p>RocksDB 的 <code>Arena</code> 是从 LevelDB 演化的，加了 <code>AllocateAligned</code> 的对齐参数、<code>MemoryUsage</code> 用原子变量，还支持通过 <code>allocate_huge_page</code> 用大页内存。但核心逻辑没变——一根指针，一块预分配的内存。</p>
+<h2 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h2><ul>
+<li>LevelDB <code>util/arena.h</code> &#x2F; <code>util/arena.cc</code></li>
+<li>RocksDB <code>memory/arena.h</code></li>
+<li>CppCon 2017: Bob Steagall, “Allocation Interfaces Are Not Just for Allocators”</li>
+</ul>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/%E5%AD%98%E5%82%A8/" class="category-chain-item">存储</a>
+  
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/%E5%AD%98%E5%82%A8%E7%B3%BB%E7%BB%9F/" class="print-no-link">#存储系统</a>
+      
+        <a href="/tags/C/" class="print-no-link">#C++</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Arena：把一千次 malloc 变成一次</div>
+      <div>https://aiying6.github.io/2026/10/18/arena/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>AIYING</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年10月18日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/10/11/skiplist/" title="跳表：从概率平衡到 LSM-Tree 的 MemTable">
+                        <span class="hidden-mobile">跳表：从概率平衡到 LSM-Tree 的 MemTable</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+      <span>Copyright &copy; 2025-present AIYING</span>
+<span style="margin:0 8px;">|</span>
+<a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a>
+<i class="iconfont icon-love"></i>
+<a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a>
+
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed);
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<span class="toc-toggle toc-toggle-expanded" aria-hidden="true">›</span>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+    expandAllToc();
+    bindTocToggle();
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
